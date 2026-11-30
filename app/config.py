@@ -43,5 +43,15 @@ class Settings(BaseSettings):
     # Хосты, с которых разрешены запросы (защита от DNS-rebinding)
     allowed_hosts: str = "127.0.0.1,localhost,::1"
 
+    # Уведомления в Telegram. Если токен или chat_id пусты — уведомления выключены
+    telegram_bot_token: str = ""
+    telegram_chat_id: str = ""
+
+    # Сколько падений подряд считать аварией
+    alert_after_failures: int = 2
+
+    # Не повторять тревогу чаще, чем раз в N минут
+    alert_cooldown_minutes: int = 30
+
 
 settings = Settings()

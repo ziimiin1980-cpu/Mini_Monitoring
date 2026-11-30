@@ -83,8 +83,27 @@ function lastCheckCell(last) {
   return `<time datetime="${last.checked_at}" title="${formatFull(last.checked_at)}">${formatAgo(last.checked_at)}</time>`;
 }
 
-function renderRows(targets) {
-  const rows = targets
+let lastTargets = [];
+let onlyProblems = false;
+
+function isProblem(target) {
+  return target.enabled && (!target.last_check || !target.last_check.ok);
+}
+
+function emptyMessage() {
+  if (lastTargets.length === 0) {
+    return (
+      "Целей пока нет.<br>Нажмите «+ Добавить цель» — или добавьте их через " +
+      '<a href="/docs">Swagger UI</a>.'
+    );
+  }
+  return "Проблем нет — все включённые цели работают.";
+}
+
+function renderRows() {
+  const visible = onlyProblems ? lastTargets.filter(isProblem) : lastTargets;
+
+  const rows = visible
     .map((target) => {
       const last = target.last_check;
       return `<tr>
@@ -100,8 +119,13 @@ function renderRows(targets) {
     .join("");
 
   document.getElementById("rows").innerHTML = rows;
-  document.getElementById("table-wrap").classList.toggle("hidden", targets.length === 0);
-  document.getElementById("empty").classList.toggle("hidden", targets.length > 0);
+  document.getElementById("table-wrap").classList.toggle("hidden", visible.length === 0);
+
+  const empty = document.getElementById("empty");
+  empty.classList.toggle("hidden", visible.length > 0);
+  if (visible.length === 0) {
+    empty.innerHTML = emptyMessage();
+  }
 }
 
 async function refresh() {
@@ -111,13 +135,24 @@ async function refresh() {
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
     }
-    renderRows(await response.json());
+    lastTargets = await response.json();
+    renderRows();
     updated.classList.remove("error-text");
     updated.textContent = `обновлено ${new Date().toLocaleTimeString("ru-RU")}`;
   } catch (error) {
     updated.classList.add("error-text");
     updated.textContent = "нет связи с сервером";
   }
+}
+
+const onlyProblemsButton = document.getElementById("only-problems");
+if (onlyProblemsButton) {
+  onlyProblemsButton.addEventListener("click", () => {
+    onlyProblems = !onlyProblems;
+    onlyProblemsButton.setAttribute("aria-pressed", String(onlyProblems));
+    onlyProblemsButton.classList.toggle("active", onlyProblems);
+    renderRows();
+  });
 }
 
 refresh();

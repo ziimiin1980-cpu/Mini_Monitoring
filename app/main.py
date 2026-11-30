@@ -1,5 +1,6 @@
 import logging
 import secrets
+import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from logging.handlers import RotatingFileHandler
@@ -82,10 +83,24 @@ def _configure_logging() -> None:
         file_handler.setFormatter(formatter)
         root.addHandler(file_handler)
 
-    if not any(handler.__class__ is logging.StreamHandler for handler in root.handlers):
+    if sys.stderr is not None and not any(
+        handler.__class__ is logging.StreamHandler for handler in root.handlers
+    ):
         console_handler = logging.StreamHandler()
         console_handler.setFormatter(formatter)
         root.addHandler(console_handler)
+
+    # Uvicorn настраивает свои логгеры отдельно — подключаем их к тому же файлу,
+    # иначе при автозапуске (без консоли) access-логи никуда не попадут
+    file_handlers = [
+        handler for handler in root.handlers if isinstance(handler, RotatingFileHandler)
+    ]
+    if file_handlers:
+        file_handler = file_handlers[0]
+        for name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+            uvicorn_logger = logging.getLogger(name)
+            if file_handler not in uvicorn_logger.handlers:
+                uvicorn_logger.addHandler(file_handler)
 
     # httpx пишет INFO на каждый запрос — при частых проверках это засоряет журнал
     logging.getLogger("httpx").setLevel(logging.WARNING)

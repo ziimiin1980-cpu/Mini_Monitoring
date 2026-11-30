@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -9,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.checks import run_check
 from app.db import get_db
 from app.messages import format_errors
 from app.models import CheckResult, Target
@@ -166,6 +168,33 @@ def dashboard(request: Request) -> HTMLResponse:
 
 # ВАЖНО: /targets/new объявлен раньше /targets/{target_id},
 # иначе FastAPI попытается разобрать "new" как число.
+@router.post(
+    "/targets/check-all",
+    dependencies=[Depends(verify_csrf)],
+    include_in_schema=False,
+)
+def check_all_targets(db: Session = Depends(get_db)) -> RedirectResponse:
+    """Немедленно проверяет все включённые цели (кнопка «Проверить все»)."""
+    targets = db.scalars(select(Target).where(Target.enabled.is_(True)).order_by(Target.id)).all()
+
+    for target in targets:
+        outcome = run_check(target.type, target.config, timeout=target.timeout_seconds)
+        db.add(
+            CheckResult(
+                target_id=target.id,
+                checked_at=datetime.now(UTC),
+                ok=outcome.ok,
+                latency_ms=outcome.latency_ms,
+                status_code=outcome.status_code,
+                error=outcome.error,
+                details=outcome.details,
+            )
+        )
+
+    db.commit()
+    return RedirectResponse("/", status_code=status.HTTP_303_SEE_OTHER)
+
+
 @router.get("/targets/new", response_class=HTMLResponse, include_in_schema=False)
 def new_target_form(request: Request) -> HTMLResponse:
     return _render_form(

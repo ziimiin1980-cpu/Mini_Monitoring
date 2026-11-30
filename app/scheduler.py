@@ -6,6 +6,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.alerts import process_result
 from app.checks import run_check
 from app.config import settings
 from app.db import SessionLocal
@@ -102,6 +103,21 @@ def run_due_checks(
             logger.info("Цель '%s': ok, %s мс", name, outcome.latency_ms)
         else:
             logger.warning("Цель '%s': ошибка — %s", name, outcome.error)
+
+        # Уведомления: сбой Telegram или логики тревог не должен ломать проверки
+        try:
+            process_result(
+                session,
+                target_id=target_id,
+                target_name=name,
+                target_type=target_type,
+                config=config,
+                outcome=outcome,
+                moment=now,
+            )
+        except Exception:
+            session.rollback()
+            logger.exception("Ошибка при обработке уведомления для цели '%s'", name)
 
     return checked
 

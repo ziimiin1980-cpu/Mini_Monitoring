@@ -11,6 +11,13 @@
   <header class="topbar">
     <h1>Mini Monitoring</h1>
     <div class="topbar-right">
+      <button type="button" id="only-problems" class="secondary" aria-pressed="false">
+        Только проблемы
+      </button>
+      <form method="post" action="/targets/check-all" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="secondary">Проверить все</button>
+      </form>
       <a class="button" href="/targets/new">+ Добавить цель</a>
       {% if auth_enabled %}
       <form method="post" action="/logout" class="inline">

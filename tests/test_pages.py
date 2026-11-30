@@ -59,6 +59,8 @@ def test_dashboard_page_renders(client):
     assert "text/html" in response.headers["content-type"]
     assert "Mini Monitoring" in response.text
     assert "/static/app.js" in response.text
+    assert "Проверить все" in response.text
+    assert "Только проблемы" in response.text
 
 
 def test_dashboard_shows_empty_hint_without_targets(client):

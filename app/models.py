@@ -56,3 +56,18 @@ class CheckResult(Base):
 
     # Индекс нужен для быстрой выборки истории по цели с сортировкой по времени
     __table_args__ = (Index("ix_check_results_target_checked", "target_id", "checked_at"),)
+
+
+class AlertState(Base):
+    """Состояние уведомлений по цели: «уже сообщили о падении» и когда именно."""
+
+    __tablename__ = "alert_states"
+
+    target_id: Mapped[int] = mapped_column(
+        ForeignKey("targets.id", ondelete="CASCADE"), primary_key=True
+    )
+    is_down: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    last_alert_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )

@@ -4,9 +4,10 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.checks.base import CheckOutcome
 from app.db import Base, get_db
 from app.main import app
-from app.models import Target
+from app.models import CheckResult, Target
 
 engine = create_engine(
     "sqlite://",
@@ -273,6 +274,32 @@ def test_delete_target_from_form(client, session):
     assert response.status_code == 303
     assert response.headers["location"] == "/"
     assert session.scalars(select(Target)).all() == []
+
+
+def test_check_all_runs_only_enabled_targets(client, session, monkeypatch):
+    client.post("/targets/new", data=form_data(client, name="Первый"))
+    client.post("/targets/new", data=form_data(client, name="Выключенная", enabled=None))
+
+    calls: list[dict] = []
+
+    def fake_check(target_type, config, timeout=5):
+        calls.append(config)
+        return CheckOutcome(ok=True, latency_ms=7, status_code=200)
+
+    monkeypatch.setattr("app.pages.run_check", fake_check)
+
+    response = client.post("/targets/check-all", data={"csrf_token": client.csrf})
+
+    assert response.status_code == 303
+    assert len(calls) == 1
+    assert len(session.scalars(select(CheckResult)).all()) == 1
+
+
+def test_check_all_requires_csrf(client, session):
+    response = client.post("/targets/check-all")
+
+    assert response.status_code == 403
+    assert session.scalars(select(CheckResult)).all() == []
 
 
 def test_edit_form_for_unknown_target_returns_404(client):
